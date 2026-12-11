@@ -85,7 +85,9 @@ func _run() -> void:
 	modal.size = Vector2(180, 100)
 	modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.visible = false
-	root.add_child(modal)
+	var modal_parent := Control.new()
+	root.add_child(modal_parent)
+	modal_parent.add_child(modal)
 	var close := Button.new()
 	close.text = "閉じる"
 	close.size = Vector2(160, 60)
@@ -104,6 +106,8 @@ func _run() -> void:
 	_check(first.mouse_filter == first_mouse_filter and first.focus_mode == first_focus_mode,
 		"入力ロックがControl本来のmouse_filter / focus_modeを書き換えた")
 
+	var focus_exits := [0]
+	close.focus_exited.connect(func() -> void: focus_exits[0] += 1)
 	var late := Button.new()
 	late.text = "あとから追加"
 	screen.add_child(late)
@@ -119,6 +123,8 @@ func _run() -> void:
 	short_lived.free()
 	await process_frame
 	await process_frame
+	_check(focus_exits[0] == 0 and close.has_focus(),
+		"Adding controls behind a nested modal cleared focus inside it")
 	var late_focus := late.get_theme_stylebox("focus") as StyleBoxFlat
 	_check(late_focus.bg_color == focus_template.bg_color,
 		"動的に増えたボタンの背景が共通焦点色へ変わらない")

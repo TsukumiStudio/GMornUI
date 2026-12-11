@@ -3,10 +3,13 @@ set -eu
 
 addon_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 godot_bin=${GODOT_BIN:-$(command -v godot 2>/dev/null || echo /Applications/Godot.app/Contents/MacOS/Godot)}
+button_dir=${GMORN_BUTTON_DIR:-"$addon_dir/../gmorn_button"}
+test -f "$button_dir/gmorn_button.gd" || { echo "Set GMORN_BUTTON_DIR to the GMornButton checkout." >&2; exit 1; }
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-mkdir -p "$work_dir/addons/gmorn_ui"
+mkdir -p "$work_dir/addons/gmorn_ui" "$work_dir/addons/gmorn_button"
+cp "$button_dir"/*.gd "$work_dir/addons/gmorn_button/"
 cp "$addon_dir"/*.gd "$addon_dir"/*.tres "$addon_dir"/plugin.cfg "$work_dir/addons/gmorn_ui/"
 cp "$addon_dir/verify.gd" "$work_dir/verify.gd"
 

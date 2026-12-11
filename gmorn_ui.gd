@@ -387,6 +387,24 @@ func _refresh_modal_input_lock() -> void:
 	_apply_modal_input_lock()
 
 
+# Restoring the modal's override even briefly can clear focus under a locked ancestor.
+func _extend_modal_input_lock() -> void:
+	_input_lock_refresh_queued = false
+	var modal := _active_modal_scope()
+	if modal == null:
+		return
+	for instance_id: int in _input_lock_states.keys():
+		var state: Dictionary = _input_lock_states[instance_id]
+		var control := (state["control"] as WeakRef).get_ref() as Control
+		if not is_instance_valid(control):
+			_input_lock_states.erase(instance_id)
+		elif not control.is_inside_tree() or modal.is_ancestor_of(control):
+			control.mouse_behavior_recursive = state["mouse"]
+			control.focus_behavior_recursive = state["focus"]
+			_input_lock_states.erase(instance_id)
+	_lock_controls_outside(get_tree().root, modal)
+
+
 func _apply_modal_input_lock() -> void:
 	var modal := _active_modal_scope()
 	if modal == null:
@@ -448,7 +466,7 @@ func _on_tree_node_added(node: Node) -> void:
 	if _active_modal_scope() == null or _input_lock_refresh_queued:
 		return
 	_input_lock_refresh_queued = true
-	call_deferred("_refresh_modal_input_lock")
+	call_deferred("_extend_modal_input_lock")
 
 
 ## キーボード焦点を、枠の追加ではなく背景色と文字色の反転で示す。
