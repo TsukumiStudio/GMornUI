@@ -24,10 +24,11 @@ const BUTTON_FOCUS_THEME: Theme = preload("button_focus_theme.tres")
 const BUTTON_THEME_TYPE := &"Button"
 const BUTTON_PATH := "res://addons/gmorn_button/gmorn_button.gd"
 
+static var GMornButton: GDScript = load(BUTTON_PATH) if ResourceLoader.exists(BUTTON_PATH) else null
+
 static func _focus_with_sound(control: Control) -> void:
-	if ResourceLoader.exists(BUTTON_PATH):
-		var button: GDScript = load(BUTTON_PATH)
-		button.grab_focus_with_sound(control)
+	if GMornButton != null:
+		GMornButton.grab_focus_with_sound(control)
 	else:
 		control.grab_focus()
 
