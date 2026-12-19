@@ -114,6 +114,10 @@ font_sizes={
 
 一時の最小プロジェクトへアドオンを写し、背面クリックの遮断、動的追加、多重モーダル、焦点復帰を確かめる。
 
+### 焦点を使わない一覧
+
+`gmorn_list_cursor.gd` に前後の操作（`tick(delta)` と `reset()` を持つ GMornButton の gmorn_action_repeat など）を渡して作る。開くときに `reset(index)`、毎コマ `poll(delta, count, on_move, reselect)`。上下を消費したら true。端で動かないときも反応を出すなら reselect を指定する。コールバックの引数は変更前後の番号。
+
 ## License
 
 Unlicense（パブリックドメイン）。

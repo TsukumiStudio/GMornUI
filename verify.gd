@@ -12,6 +12,19 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var before := _Direction.new()
+	var after := _Direction.new()
+	var cursor := preload("res://addons/gmorn_ui/gmorn_list_cursor.gd").new(before, after)
+	var moves := []
+	var moved := func(a: int, b: int) -> void: moves.append([a, b])
+	before.down = true
+	after.down = true
+	assert(cursor.poll(0.1, 2, moved) and moves.is_empty())
+	assert(cursor.poll(0.1, 2, moved, true) and moves == [[0, 0]])
+	before.down = false
+	assert(cursor.poll(0.1, 2, moved) and cursor.index == 1)
+	cursor.reset()
+	assert(not cursor.poll(0.1, 2, moved) and cursor.index == 0)
 	root.size = Vector2i(640, 360)
 	var service: Node = load(UI_PATH).new()
 	root.add_child(service)
@@ -415,3 +428,10 @@ func _check(condition: bool, message: String) -> void:
 	_checked += 1
 	if not condition:
 		_failures.append(message)
+
+class _Direction:
+	var down := false
+	func reset() -> void:
+		down = false
+	func tick(_delta: float) -> bool:
+		return down
