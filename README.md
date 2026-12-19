@@ -7,6 +7,8 @@
 
 ## Requirements
 
+- 焦点サービスを使う場合は GMornButton を `addons/gmorn_button` に置く。単体検査では隣の `gmorn_button` を読む。別の場所に置くときは `GMORN_BUTTON_DIR` で指定する。一覧のカーソルだけなら自動読み込みは不要。
+
 - Godot 4.5以降（4.7で確認）
 - `ui_up` / `ui_down` / `ui_left` / `ui_right` / `ui_accept` / `ui_cancel` が設定済みであること。GMornInputとの併用を推奨する。
 

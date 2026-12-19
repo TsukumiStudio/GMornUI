@@ -22,15 +22,7 @@ const REPEAT_DELAY_DEFAULT := 0.4
 const REPEAT_INTERVAL_DEFAULT := 0.12
 const BUTTON_FOCUS_THEME: Theme = preload("button_focus_theme.tres")
 const BUTTON_THEME_TYPE := &"Button"
-const BUTTON_PATH := "res://addons/gmorn_button/gmorn_button.gd"
-
-static var GMornButton: GDScript = load(BUTTON_PATH) if ResourceLoader.exists(BUTTON_PATH) else null
-
-static func _focus_with_sound(control: Control) -> void:
-	if GMornButton != null:
-		GMornButton.grab_focus_with_sound(control)
-	else:
-		control.grab_focus()
+const GMornButton := preload("res://addons/gmorn_button/gmorn_button.gd")
 
 var _screens: Array = []
 var _modal_entries: Array = []
@@ -169,7 +161,7 @@ func focus_first(scope: Control, preferred: Control = null, play_sound := false)
 	if target == null:
 		return false
 	if play_sound:
-		_focus_with_sound(target)
+		GMornButton.grab_focus_with_sound(target)
 	else:
 		target.grab_focus()
 	return true
@@ -279,7 +271,7 @@ func _move_focus(index: int, active: Dictionary, move: bool) -> bool:
 		return false
 	var target := find_neighbor(focus, NAVIGATION_SIDES[index], scope)
 	if move and target != null:
-		_focus_with_sound(target)
+		GMornButton.grab_focus_with_sound(target)
 	# 画面・モーダルの中では行き先が無くても止める（Godot の位置探しへ渡すと矩形の端で比べて斜めへ飛ぶ）。
 	# 登録の無い所では、行き先が無ければ作品の処理（矢印で潰す等）へ流す。
 	return scope != null or target != null
