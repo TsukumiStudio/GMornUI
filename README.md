@@ -25,6 +25,7 @@
 - 動的に作った一覧やキャラカードへ、同じ入口から焦点を置ける。
 - 方向入力の行き先を中心の位置で決め、同じ行（上下なら同じ列）を優先する。矩形の端で比べる Godot の位置探しのように、数 px はみ出しただけの斜めの釦へ飛ばない。上下で行き先が無いときは画面上の読み順で折り返すので、どの配置でも全操作を辿れる。滑り棒・文字入力・一覧の矢印はその部品に任せる。
 - 方向を押し続けたときは、`gmorn_ui/navigation_repeat_delay` 秒待ってから `gmorn_ui/navigation_repeat_interval` 秒ごとに送る（既定 0.4 / 0.12）。スティックは倒している間ずっと入力が届くので、間引かないと一瞬で端まで進む。鍵盤の繰り返しも OS の速さではなくこの間隔にそろえる。
+- キャンセルの1回目で「戻る」「閉じる」の釦へ焦点を移し、もう一度で決定する（`cancel_button` / `focus_or_press()`）。
 - 焦点が無いときの決定／キャンセルを、画面全体の代替操作へ渡せる。
 - 文字の大きさを名前で揃える（`GMornFontSize`。{名前: 大きさ} の組を `project.godot` に好きな数だけ）。
 
@@ -65,9 +66,21 @@ func _ready() -> void:
 「ノードを追加」から `GMornUIModal` を、モーダルにしたい Control の子に置く。Unity の CanvasGroup で背面を止めるのと同じ使い方で、コードは要らない。
 
 - `initial`: 開いたときに焦点を置く Control。空なら中の押せる先頭。
-- `cancelled`: `ui_cancel` で届く。シーンでつないだときだけキャンセルで閉じる扱いになり、つながなければ `ui_cancel` は背面の処理へ流れる。
+- `cancel_button`: `ui_cancel` で選ぶ「閉じる」の釦。1回目で焦点が移り、もう一度で押される。
+- `cancelled`: `cancel_button` が無いか押せないときに `ui_cancel` で届く。どちらも指定しなければ `ui_cancel` は背面の処理へ流れる。
 
 画面（`register_screen()`）を登録していない作品でも、閉じたら開く前の焦点へ戻る。
+
+### 3c. キャンセルで戻る釦を選ぶ
+
+誤って閉じないよう、1回目は戻る釦へ焦点を移すだけにし、焦点がある状態でもう一度押すと決定する。
+
+- モーダル: `GMornUIModal` の `cancel_button` を選ぶ。コードなら `register_modal(self, initial, Callable(), $Back)`。
+- 画面: `register_screen(self, initial, Callable(), Callable(), $Back)`。
+- 登録していない画面: 作品の入力処理から `GMornUI.focus_or_press($Back)` を呼ぶ。受けたら true。
+- `ui_cancel` 以外のキーでも取り消したいとき: `GMornUI.request_cancel()` を呼ぶ。
+
+すでに戻る釦に焦点があれば、1回で決定する。焦点を持たない釦と `mouse_only` の作品では、選んだことを示せないので1回で決定する。
 
 ### 4. 動的な一覧へ焦点を置く
 

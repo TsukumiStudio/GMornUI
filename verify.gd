@@ -98,7 +98,9 @@ func _run() -> void:
 	modal.size = Vector2(180, 100)
 	modal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	modal.visible = false
-	root.add_child(modal)
+	var modal_parent := Control.new()
+	root.add_child(modal_parent)
+	modal_parent.add_child(modal)
 	var close := Button.new()
 	close.text = "閉じる"
 	close.size = Vector2(160, 60)
@@ -117,6 +119,8 @@ func _run() -> void:
 	_check(first.mouse_filter == first_mouse_filter and first.focus_mode == first_focus_mode,
 		"入力ロックがControl本来のmouse_filter / focus_modeを書き換えた")
 
+	var focus_exits := [0]
+	close.focus_exited.connect(func() -> void: focus_exits[0] += 1)
 	var late := Button.new()
 	late.text = "あとから追加"
 	screen.add_child(late)
@@ -132,6 +136,8 @@ func _run() -> void:
 	short_lived.free()
 	await process_frame
 	await process_frame
+	_check(focus_exits[0] == 0 and close.has_focus(),
+		"Adding controls behind a nested modal cleared focus inside it")
 	var late_focus := late.get_theme_stylebox("focus") as StyleBoxFlat
 	_check(late_focus.bg_color == focus_template.bg_color,
 		"動的に増えたボタンの背景が共通焦点色へ変わらない")
@@ -371,6 +377,32 @@ func _run() -> void:
 	slider.queue_free()
 
 	_check(_checked >= 58, "GMornUIの検査数が減った: %d" % _checked)
+	# キャンセルは1回目で戻る釦へ焦点を移し、2回目で押す。背面・無効の釦は選ばない。
+	var cancel_scope := VBoxContainer.new()
+	var cancel_other := Button.new()
+	var cancel_back := Button.new()
+	cancel_scope.add_child(cancel_other)
+	cancel_scope.add_child(cancel_back)
+	root.add_child(cancel_scope)
+	var cancel_behind := Button.new()
+	root.add_child(cancel_behind)
+	var back_presses := [0]
+	var fallback_calls := [0]
+	cancel_back.pressed.connect(func() -> void: back_presses[0] += 1)
+	service.register_modal(cancel_scope, cancel_other, func() -> void: fallback_calls[0] += 1, cancel_back)
+	await process_frame
+	await process_frame
+	root.push_input(_action(&"ui_cancel"))
+	_check(cancel_back.has_focus() and back_presses[0] == 0, "1回目のキャンセルで戻る釦へ焦点が移らない")
+	root.push_input(_action(&"ui_cancel"))
+	_check(back_presses[0] == 1 and fallback_calls[0] == 0, "2回目のキャンセルで戻る釦が押されない")
+	_check(not service.focus_or_press(cancel_behind), "モーダルの背面の釦をキャンセルで選んだ")
+	cancel_back.disabled = true
+	_check(not service.focus_or_press(cancel_back) and service.request_cancel() and fallback_calls[0] == 1,
+		"戻る釦が押せないときに代わりの処理へ進まない")
+	cancel_scope.free()
+	cancel_behind.free()
+
 	if not _failures.is_empty():
 		for failure in _failures:
 			push_error(failure)

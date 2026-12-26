@@ -63,7 +63,8 @@ func register_screen(
 	scope: Control,
 	initial: Control = null,
 	cancel: Callable = Callable(),
-	accept: Callable = Callable()
+	accept: Callable = Callable(),
+	cancel_button: BaseButton = null
 ) -> void:
 	if scope == null:
 		return
@@ -75,6 +76,7 @@ func register_screen(
 		"initial": initial,
 		"cancel": cancel,
 		"accept": accept,
+		"cancel_button": cancel_button,
 		"exit_callback": exit_callback,
 	}
 	_screens.append(entry)
@@ -85,11 +87,12 @@ func register_screen(
 
 ## モーダルを登録する。表示中は最前面のscope以外のControlを入力不能にする。
 ## 表示された瞬間に中へ焦点を移し、閉じたら元へ戻す。
-## `cancel` が空なら X では閉じない到達画面として扱う。
+## `cancel` も `cancel_button` も空なら、キャンセルでは閉じない到達画面として扱う。
 func register_modal(
 	scope: Control,
 	initial: Control = null,
-	cancel: Callable = Callable()
+	cancel: Callable = Callable(),
+	cancel_button: BaseButton = null
 ) -> void:
 	if scope == null:
 		return
@@ -102,6 +105,7 @@ func register_modal(
 		"initial": initial,
 		"cancel": cancel,
 		"accept": Callable(),
+		"cancel_button": cancel_button,
 		"restore": {},
 		"visibility_callback": visibility_callback,
 		"exit_callback": exit_callback,
@@ -187,6 +191,44 @@ func is_active_scope(scope: Control) -> bool:
 	return not active.is_empty() and active["scope"] == scope
 
 
+## 最前面の画面・モーダルを1段取り消す。`ui_cancel` のほかに作品が決めた戻るキーからも呼べる。
+## `cancel_button` があれば `focus_or_press()` で2段階にし、無いか押せなければ `cancel` をすぐ呼ぶ。
+## 受けたら true。
+func request_cancel() -> bool:
+	var active := _active_entry()
+	if active.is_empty():
+		return false
+	if focus_or_press(active["cancel_button"] as BaseButton):
+		return true
+	var cancel: Callable = active["cancel"]
+	if not cancel.is_valid():
+		return false
+	cancel.call()
+	return true
+
+
+## 1回目は `button` へ焦点を移し、焦点がある状態でもう一度呼ばれたら押す。戻る・閉じる・終了の釦に使う。
+## 焦点を持たない釦（`mouse_only` など）は、選んだことを示せないのですぐ押す。
+## 隠れている・無効・モーダルの背面にある釦には何もせず、false を返す。
+func focus_or_press(button: BaseButton) -> bool:
+	if not is_instance_valid(button) or button.is_queued_for_deletion() \
+			or not button.is_visible_in_tree() or button.disabled:
+		return false
+	var modal := _active_modal_scope()
+	if modal != null and not modal.is_ancestor_of(button):
+		return false
+	if button.focus_mode == Control.FOCUS_ALL and not button.has_focus():
+		if button.get_focus_mode_with_override() != Control.FOCUS_ALL:
+			return false
+		GMornButton.grab_focus_with_sound(button)
+		return true
+	# クリックと同じく押した音と見た目を出すため、`pressed` だけでなく押下と離しも流す。
+	button.button_down.emit()
+	button.button_up.emit()
+	button.pressed.emit()
+	return true
+
+
 ## GUIより先に受ける。焦点中のControlが `ui_cancel` を消費しても、最前面の
 ## モーダルを必ず閉じられるようにするためである。処理した入力はその場で止め、
 ## 閉じた直後の背面ボタンへ同じ入力が届かないようにする。
@@ -202,9 +244,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed(&"ui_cancel"):
-		var cancel: Callable = active["cancel"]
-		if cancel.is_valid():
-			cancel.call()
+		if request_cancel():
 			get_viewport().set_input_as_handled()
 		return
 
@@ -387,6 +427,24 @@ func _refresh_modal_input_lock() -> void:
 	_apply_modal_input_lock()
 
 
+# Restoring the modal's override even briefly can clear focus under a locked ancestor.
+func _extend_modal_input_lock() -> void:
+	_input_lock_refresh_queued = false
+	var modal := _active_modal_scope()
+	if modal == null:
+		return
+	for instance_id: int in _input_lock_states.keys():
+		var state: Dictionary = _input_lock_states[instance_id]
+		var control := (state["control"] as WeakRef).get_ref() as Control
+		if not is_instance_valid(control):
+			_input_lock_states.erase(instance_id)
+		elif not control.is_inside_tree() or modal.is_ancestor_of(control):
+			control.mouse_behavior_recursive = state["mouse"]
+			control.focus_behavior_recursive = state["focus"]
+			_input_lock_states.erase(instance_id)
+	_lock_controls_outside(get_tree().root, modal)
+
+
 func _apply_modal_input_lock() -> void:
 	var modal := _active_modal_scope()
 	if modal == null:
@@ -448,7 +506,7 @@ func _on_tree_node_added(node: Node) -> void:
 	if _active_modal_scope() == null or _input_lock_refresh_queued:
 		return
 	_input_lock_refresh_queued = true
-	call_deferred("_refresh_modal_input_lock")
+	call_deferred("_extend_modal_input_lock")
 
 
 ## キーボード焦点を、枠の追加ではなく背景色と文字色の反転で示す。
