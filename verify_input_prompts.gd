@@ -42,5 +42,16 @@ func _check_input_prompts() -> void:
 	_check(hint.text == "Pad" and icon.texture == glyph.pad_texture, "パッドへ切り替えても文言と絵が変わらない")
 	HINT.set_device(self, false)
 	_check(hint.text == "Keys" and not icon.visible, "マウス・鍵盤へ戻してもパッド表示が残る")
+	InputMap.add_action(&"verify_glyph")
+	var bound := InputEventKey.new()
+	bound.physical_keycode = KEY_Z
+	InputMap.action_add_event(&"verify_glyph", bound)
+	glyph.action = &"verify_glyph"
+	var pressed := bound.duplicate() as InputEventKey
+	pressed.pressed = true
+	var other := pressed.duplicate() as InputEventKey
+	other.physical_keycode = KEY_X
+	_check(glyph.matches(pressed) and not glyph.matches(other), "インプットマップの割り当てで絵の操作を受けない")
+	InputMap.erase_action(&"verify_glyph")
 	hint.free()
 	icon.free()

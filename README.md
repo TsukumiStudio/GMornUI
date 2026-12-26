@@ -117,7 +117,7 @@ font_sizes={
 `gmorn_input_device.gd` の `source(event)` でマウス・鍵盤・パッドを判定します。`UNCHANGED` はスティックの微小入力など、案内を変えない入力です。ゲームの入力処理から `gmorn_input_hint_label.gd` の `set_device(get_tree(), use_pad)` を呼ぶと、ラベルと絵が同時に切り替わります。
 
 - Labelに `gmorn_input_hint_label.gd` を付け、鍵盤・マウス時の `text` とパッド時の `pad_text` を設定します。
-- TextureRectに `gmorn_input_glyph_icon.gd` を付け、`gmorn_input_glyph.gd` のResourceに作品側の絵と割り当てを設定します。絵だけ出す場合は `presses_parent` を切ります。
+- TextureRectに `gmorn_input_glyph_icon.gd` を付け、`gmorn_input_glyph.gd` のResourceに作品側の絵と、受ける操作の名前（`action`。プロジェクト設定の「インプットマップ」の名前）を設定します。名前を使わないときは `events` に入力を直に並べます。絵だけ出す場合は `presses_parent` を切ります。
 
 入力案内だけを確かめる場合は、組み込んだプロジェクトで `godot --headless --script addons/gmorn_ui/verify_input_prompts.gd` を実行します。
 

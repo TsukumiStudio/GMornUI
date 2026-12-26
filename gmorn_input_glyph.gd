@@ -4,7 +4,9 @@ extends Resource
 
 @export var keyboard_texture: Texture2D
 @export var pad_texture: Texture2D
-## この操作として受ける入力。鍵は `physical_keycode` で書く（配列に左右されない）。
+## 受ける操作の名前（プロジェクト設定の「インプットマップ」）。空のときだけ `events` を使う。
+@export var action: StringName
+## `action` を使わない場合に受ける入力。鍵は `physical_keycode` で書く（配列に左右されない）。
 @export var events: Array[InputEvent] = []
 
 func texture_for(pad: bool) -> Texture2D:
@@ -13,6 +15,8 @@ func texture_for(pad: bool) -> Texture2D:
 func matches(event: InputEvent) -> bool:
 	if event.is_echo():
 		return false
+	if not action.is_empty():
+		return InputMap.has_action(action) and event.is_action(action, true)
 	for bound in events:
 		if bound != null and bound.is_match(event):
 			return true
