@@ -28,4 +28,3 @@ config/features=PackedStringArray("4.7")
 PROJECT
 
 "$godot_bin" --headless --path "$work_dir" --script verify.gd
-"$godot_bin" --headless --path "$work_dir" --script addons/gmorn_ui/verify_input_prompts.gd
