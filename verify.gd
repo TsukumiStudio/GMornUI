@@ -350,7 +350,7 @@ func _run() -> void:
 	service._input(_action(&"ui_down"))
 	service._input(_action(&"ui_down"))
 	_check(column[1].has_focus(), "押し続けの間に届く同じ向きの入力で、2つ以上進む")
-	service._repeat_navigation(service.navigation_repeat_delay - 0.01)
+	service._repeat_navigation(service.navigation_repeat.delay - 0.01)
 	_check(column[1].has_focus(), "繰り返しの待機時間より前に次へ進む")
 	service._repeat_navigation(0.02)
 	_check(column[2].has_focus(), "待機時間を過ぎても押し続けで次へ進まない")
@@ -397,6 +397,22 @@ func _run() -> void:
 	root.push_input(_action(&"ui_cancel"))
 	_check(back_presses[0] == 1 and fallback_calls[0] == 0, "2回目のキャンセルで戻る釦が押されない")
 	_check(not service.focus_or_press(cancel_behind), "モーダルの背面の釦をキャンセルで選んだ")
+	# 作品の取り消しに入れた文字キーも同じ道を通る。文字入力欄では文字を優先する。
+	InputMap.add_action(&"nav_cancel")
+	var typed := InputEventKey.new()
+	typed.physical_keycode = KEY_X
+	InputMap.action_add_event(&"nav_cancel", typed)
+	var typed_press := typed.duplicate() as InputEventKey
+	typed_press.pressed = true
+	cancel_other.grab_focus()
+	root.push_input(typed_press)
+	_check(cancel_back.has_focus(), "文字の取り消しキーで戻る釦へ焦点が移らない")
+	var cancel_text := LineEdit.new()
+	cancel_scope.add_child(cancel_text)
+	cancel_text.grab_focus()
+	root.push_input(typed_press)
+	_check(cancel_text.has_focus(), "文字入力欄で文字の取り消しキーを横取りした")
+	InputMap.erase_action(&"nav_cancel")
 	cancel_back.disabled = true
 	_check(not service.focus_or_press(cancel_back) and service.request_cancel() and fallback_calls[0] == 1,
 		"戻る釦が押せないときに代わりの処理へ進まない")

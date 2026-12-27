@@ -11,7 +11,13 @@ if [ ! -f "$button_dir/gmorn_button.gd" ]; then
 	echo "Set GMORN_BUTTON_DIR to the GMornButton checkout." >&2
 	exit 1
 fi
-mkdir -p "$work_dir/addons/gmorn_ui" "$work_dir/addons/gmorn_button"
+input_dir=${GMORN_INPUT_DIR:-"$addon_dir/../gmorn_input"}
+if [ ! -f "$input_dir/gmorn_input.gd" ]; then
+	echo "Set GMORN_INPUT_DIR to the GMornInput checkout." >&2
+	exit 1
+fi
+mkdir -p "$work_dir/addons/gmorn_ui" "$work_dir/addons/gmorn_button" "$work_dir/addons/gmorn_input"
+cp "$input_dir"/*.gd "$work_dir/addons/gmorn_input/"
 cp "$button_dir"/*.gd "$work_dir/addons/gmorn_button/"
 # 古い版の GMornButton にはシェーダーが無い。
 find "$button_dir" -maxdepth 1 -name "*.gdshader" -exec cp {} "$work_dir/addons/gmorn_button/" \;

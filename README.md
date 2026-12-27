@@ -7,11 +7,12 @@
 
 ## Requirements
 
-- 焦点サービスを使う場合は GMornButton を `addons/gmorn_button` に置く。単体検査では隣の `gmorn_button` を読む。別の場所に置くときは `GMORN_BUTTON_DIR` で指定する。一覧のカーソルだけなら自動読み込みは不要。
+- 焦点サービスを使う場合は GMornInput を `addons/gmorn_input`、GMornButton を `addons/gmorn_button` に置く。どちらもこのアドオンを参照しない。単体検査では隣の `gmorn_input` と `gmorn_button` を読む。別の場所に置くときは `GMORN_INPUT_DIR` と `GMORN_BUTTON_DIR` で指定する。一覧のカーソルだけなら自動読み込みは不要。
 
 - Godot 4.5以降（4.7で確認）
-- `ui_up` / `ui_down` / `ui_left` / `ui_right` / `ui_accept` / `ui_cancel` を見る。GMornInput とは互いに依存せず、つなぎ目はこの標準の操作だけ。割り当てを作品で決めるときは GMornInput を併用する。
-- 入力機器の判定と操作案内（`gmorn_input_device.gd`・`gmorn_input_glyph.gd`・`gmorn_input_glyph_icon.gd`・`gmorn_input_hint_label.gd`）は 0.5.0 で GMornInput へ移した。使っている作品は、パスの `addons/gmorn_ui/` を `addons/gmorn_input/` に変える。
+- `ui_up` / `ui_down` / `ui_left` / `ui_right` / `ui_accept` / `ui_cancel` を見る。割り当ては GMornInput が決める。
+- 0.5.0 で操作案内（`gmorn_input_glyph.gd`・`gmorn_input_glyph_icon.gd`・`gmorn_input_hint_label.gd`）を GMornInput へ移した。使っている作品は、パスの `addons/gmorn_ui/` を `addons/gmorn_input/` に変える。`gmorn_input_device.gd` は無くした。`source(event)` は `GMornInput.source_for_event(event)`、`add_pad_action()` は `GMornInput.add_pad_button()` を使う。
+- 0.6.0 で押し続けの間隔の設定を `gmorn_ui/navigation_repeat_*` から `gmorn_input/repeat_*` へ移した。
 
 ## Features
 
@@ -25,7 +26,7 @@
 - ボタンのキーボード焦点は、共通 `.tres` の背景色と文字色へ反転し、Godot標準の白いfocus枠を重ねない。個別指定のfocus表示は維持する。
 - 動的に作った一覧やキャラカードへ、同じ入口から焦点を置ける。
 - 方向入力の行き先を中心の位置で決め、同じ行（上下なら同じ列）を優先する。矩形の端で比べる Godot の位置探しのように、数 px はみ出しただけの斜めの釦へ飛ばない。上下で行き先が無いときは画面上の読み順で折り返すので、どの配置でも全操作を辿れる。滑り棒・文字入力・一覧の矢印はその部品に任せる。
-- 方向を押し続けたときは、`gmorn_ui/navigation_repeat_delay` 秒待ってから `gmorn_ui/navigation_repeat_interval` 秒ごとに送る（既定 0.4 / 0.12）。スティックは倒している間ずっと入力が届くので、間引かないと一瞬で端まで進む。鍵盤の繰り返しも OS の速さではなくこの間隔にそろえる。
+- 方向を押し続けたときは、`gmorn_input/repeat_delay` 秒待ってから `gmorn_input/repeat_interval` 秒ごとに送る（既定 0.4 / 0.12）。スティックは倒している間ずっと入力が届くので、間引かないと一瞬で端まで進む。鍵盤の繰り返しも OS の速さではなくこの間隔にそろえる。
 - キャンセルの1回目で「戻る」「閉じる」の釦へ焦点を移し、もう一度で決定する（`cancel_button` / `focus_or_press()`）。
 - 焦点が無いときの決定／キャンセルを、画面全体の代替操作へ渡せる。
 - 文字の大きさを名前で揃える（`GMornFontSize`。{名前: 大きさ} の組を `project.godot` に好きな数だけ）。
@@ -79,7 +80,8 @@ func _ready() -> void:
 - モーダル: `GMornUIModal` の `cancel_button` を選ぶ。コードなら `register_modal(self, initial, Callable(), $Back)`。
 - 画面: `register_screen(self, initial, Callable(), Callable(), $Back)`。
 - 登録していない画面: 作品の入力処理から `GMornUI.focus_or_press($Back)` を呼ぶ。受けたら true。
-- `ui_cancel` 以外のキーでも取り消したいとき: `GMornUI.request_cancel()` を呼ぶ。
+- `nav_cancel` に入れたキーは、X のような文字キーも含めて自動でこの動きになる（文字入力欄では文字を優先する）。
+- ほかの操作でも取り消したいとき: `GMornUI.request_cancel()` を呼ぶ。
 
 すでに戻る釦に焦点があれば、1回で決定する。焦点を持たない釦と `mouse_only` の作品では、選んだことを示せないので1回で決定する。
 
@@ -123,7 +125,7 @@ font_sizes={
 
 ### 焦点を使わない一覧
 
-`gmorn_list_cursor.gd` に前後の操作（`tick(delta)` と `reset()` を持つ GMornButton の gmorn_action_repeat など）を渡して作る。開くときに `reset(index)`、毎コマ `poll(delta, count, on_move, reselect)`。上下を消費したら true。端で動かないときも反応を出すなら reselect を指定する。コールバックの引数は変更前後の番号。
+`gmorn_list_cursor.gd` に前後の操作（`tick(delta)` と `reset()` を持つ GMornInput の gmorn_action_repeat など）を渡して作る。開くときに `reset(index)`、毎コマ `poll(delta, count, on_move, reselect)`。上下を消費したら true。端で動かないときも反応を出すなら reselect を指定する。コールバックの引数は変更前後の番号。
 
 ## License
 

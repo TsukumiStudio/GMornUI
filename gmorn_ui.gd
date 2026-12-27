@@ -9,17 +9,10 @@ extends Node
 signal scope_activated(scope: Control)
 signal scope_deactivated(scope: Control)
 
-const NAVIGATION_ACTIONS := [
-	&"ui_up",
-	&"ui_down",
-	&"ui_left",
-	&"ui_right",
-]
+const INPUT := preload("res://addons/gmorn_input/gmorn_input.gd")
+const REPEAT := preload("res://addons/gmorn_input/gmorn_repeat.gd")
+const NAVIGATION_ACTIONS := INPUT.NAVIGATION_ACTIONS
 const NAVIGATION_SIDES: Array[Side] = [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]
-const REPEAT_DELAY_SETTING := "gmorn_ui/navigation_repeat_delay"
-const REPEAT_INTERVAL_SETTING := "gmorn_ui/navigation_repeat_interval"
-const REPEAT_DELAY_DEFAULT := 0.4
-const REPEAT_INTERVAL_DEFAULT := 0.12
 const BUTTON_FOCUS_THEME: Theme = preload("button_focus_theme.tres")
 const BUTTON_THEME_TYPE := &"Button"
 const GMornButton := preload("res://addons/gmorn_button/gmorn_button.gd")
@@ -37,13 +30,10 @@ var _last_focus: Dictionary = {}
 ## 焦点を持てる Control は追加時に focus_mode = NONE にする（モーダルの背面ロックは効いたまま）。
 ## 既定は false。作品は project.godot の `gmorn_ui/mouse_only=true` で入れる。検査は実行時に切り替えてよい
 var mouse_only: bool = bool(ProjectSettings.get_setting("gmorn_ui/mouse_only", false))
-## 方向を押し続けたとき、繰り返しに入るまでの秒数と、その後の間隔（`project.godot` の `gmorn_ui/` で変える）。
-## スティックは倒している間ずっと入力が届き、鍵盤の繰り返しは OS の速さで来るので、どちらも自前で間引く。
-var navigation_repeat_delay: float = float(ProjectSettings.get_setting(REPEAT_DELAY_SETTING, REPEAT_DELAY_DEFAULT))
-var navigation_repeat_interval: float = float(ProjectSettings.get_setting(REPEAT_INTERVAL_SETTING, REPEAT_INTERVAL_DEFAULT))
-## 押し続けている方向（NAVIGATION_ACTIONS の番号）と、次に繰り返すまでの残り秒数。-1 は押していない。
+## 方向の押し続け。スティックは倒している間ずっと入力が届き、鍵盤の繰り返しは OS の速さで来るので、どちらも自前で間引く。
+var navigation_repeat := REPEAT.new()
+## 押し続けている方向（NAVIGATION_ACTIONS の番号）。-1 は押していない。
 var _held_navigation := -1
-var _repeat_left := 0.0
 
 
 func _ready() -> void:
@@ -243,7 +233,7 @@ func _input(event: InputEvent) -> void:
 		_navigate(event, active)
 		return
 
-	if event.is_action_pressed(&"ui_cancel"):
+	if _is_cancel(event):
 		if request_cancel():
 			get_viewport().set_input_as_handled()
 		return
@@ -260,6 +250,14 @@ func _input(event: InputEvent) -> void:
 	_navigate(event, active)
 
 
+## 文字を打つ取り消しキー（X など）は `ui_cancel` に無い。文字入力欄に焦点がある間は、文字を打つほうを優先する。
+func _is_cancel(event: InputEvent) -> bool:
+	if event.is_action_pressed(&"ui_cancel"):
+		return true
+	var focus := get_viewport().gui_get_focus_owner()
+	return INPUT.is_project_cancel(event) and not (focus is LineEdit or focus is TextEdit)
+
+
 ## 方向入力の行き先はすべてここで決める。Godot の位置探しは矩形の端で比べるので、
 ## 隣の列より数 px はみ出しただけの上の行の釦を「右にある」と選ぶ。
 func _navigate(event: InputEvent, active: Dictionary) -> void:
@@ -273,7 +271,7 @@ func _navigate(event: InputEvent, active: Dictionary) -> void:
 		var repeat := index == _held_navigation
 		if not repeat:
 			_held_navigation = index
-			_repeat_left = navigation_repeat_delay
+			navigation_repeat.start()
 		if _move_focus(index, active, not repeat):
 			get_viewport().set_input_as_handled()
 		return
@@ -285,11 +283,8 @@ func _repeat_navigation(delta: float) -> void:
 	if not Input.is_action_pressed(NAVIGATION_ACTIONS[_held_navigation]):
 		_held_navigation = -1
 		return
-	_repeat_left -= delta
-	if _repeat_left > 0.0:
-		return
-	_repeat_left = navigation_repeat_interval
-	_move_focus(_held_navigation, _active_entry(), true)
+	if navigation_repeat.tick(delta):
+		_move_focus(_held_navigation, _active_entry(), true)
 
 
 func _is_navigation_event(event: InputEvent) -> bool:
