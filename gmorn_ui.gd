@@ -45,6 +45,15 @@ func _ready() -> void:
 	_apply_button_focus_visuals(get_tree().root)
 
 
+func _enter_tree() -> void:
+	_apply_modal_input_lock()
+
+
+## モーダルを開いたまま場面ごと消えるとき、場面の外に残るUIのロックを解く。
+func _exit_tree() -> void:
+	_restore_modal_input_lock()
+
+
 ## 画面を登録する。`initial` が null なら、方向入力が来るまで焦点を置かない。
 ##
 ## `cancel` / `accept` は、焦点のあるControlが入力を処理しなかったときだけ呼ぶ。
@@ -408,7 +417,8 @@ func _deactivate_modal(entry: Dictionary) -> void:
 		return
 	var was_top: bool = _modal_stack.back() == entry
 	_modal_stack.erase(entry)
-	if not was_top:
+	# 場面の終了では自分が先に木を出ていることがある。ロックは `_exit_tree()` で解いてある。
+	if not was_top or not is_inside_tree():
 		return
 	var focus := get_viewport().gui_get_focus_owner()
 	var scope: Control = entry["scope"]

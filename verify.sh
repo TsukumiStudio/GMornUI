@@ -27,4 +27,8 @@ PROJECT
 "$godot_bin" --headless --path "$work_dir" --script addons/gmorn_ui/verify_button.gd
 mkdir -p "$work_dir/addons/gmorn_input"
 cp "$input_dir"/*.gd "$work_dir/addons/gmorn_input/"
-"$godot_bin" --headless --path "$work_dir" --script verify.gd
+verify_log="$work_dir/verify.log"
+"$godot_bin" --headless --path "$work_dir" --script verify.gd > "$verify_log" 2>&1 || { cat "$verify_log"; exit 1; }
+cat "$verify_log"
+# 実行時のエラーは終了コードに出ない。
+! grep -q 'SCRIPT ERROR:' "$verify_log"

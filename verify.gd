@@ -419,6 +419,33 @@ func _run() -> void:
 	cancel_scope.free()
 	cancel_behind.free()
 
+	# モーダルを重ねて開いたまま場面ごと消えても、場面の外のUIは操作できる状態へ戻ること。
+	# 子は後ろから木を出るので、サービスを最後に足して、モーダルより先に出る順にする。
+	var closing_outside := Button.new()
+	root.add_child(closing_outside)
+	var closing_scene := Control.new()
+	root.add_child(closing_scene)
+	var closing_modals: Array[Control] = [Control.new(), Control.new()]
+	for closing_modal in closing_modals:
+		closing_modal.add_child(Button.new())
+		closing_scene.add_child(closing_modal)
+	var closing_service: Node = (load(UI_PATH) as GDScript).new()
+	closing_scene.add_child(closing_service)
+	for closing_modal in closing_modals:
+		closing_service.register_modal(closing_modal)
+	await process_frame
+	_check(closing_outside.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED, "場面の外のUIがモーダルの背面としてロックされない")
+	closing_service.reparent(root)
+	_check(closing_outside.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_DISABLED, "サービスを移すと背面のロックが外れる")
+	closing_service.reparent(closing_scene)
+	closing_scene.queue_free()
+	await process_frame
+	await process_frame
+	_check(closing_outside.focus_behavior_recursive == Control.FOCUS_BEHAVIOR_INHERITED \
+		and closing_outside.mouse_behavior_recursive == Control.MOUSE_BEHAVIOR_INHERITED,
+		"モーダルを開いたまま場面が消えると、場面の外のUIがロックされたまま残る")
+	closing_outside.free()
+
 	if not _failures.is_empty():
 		for failure in _failures:
 			push_error(failure)
