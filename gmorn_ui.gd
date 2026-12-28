@@ -15,7 +15,7 @@ const NAVIGATION_ACTIONS := INPUT.NAVIGATION_ACTIONS
 const NAVIGATION_SIDES: Array[Side] = [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]
 const BUTTON_FOCUS_THEME: Theme = preload("button_focus_theme.tres")
 const BUTTON_THEME_TYPE := &"Button"
-const GMornButton := preload("res://addons/gmorn_button/gmorn_button.gd")
+const GMornButton := preload("gmorn_button.gd")
 
 var _screens: Array = []
 var _modal_entries: Array = []
@@ -212,11 +212,15 @@ func focus_or_press(button: BaseButton) -> bool:
 			return false
 		GMornButton.grab_focus_with_sound(button)
 		return true
+	press_button(button)
+	return true
+
+
+func press_button(button: BaseButton) -> void:
 	# クリックと同じく押した音と見た目を出すため、`pressed` だけでなく押下と離しも流す。
 	button.button_down.emit()
 	button.button_up.emit()
 	button.pressed.emit()
-	return true
 
 
 ## GUIより先に受ける。焦点中のControlが `ui_cancel` を消費しても、最前面の

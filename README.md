@@ -2,12 +2,13 @@
 
 ## Overview
 
-画面とモーダルの入力範囲、初期焦点、Xキャンセル、閉じたあとの焦点復帰を一元管理するGodotアドオン。
+釦の状態色と決定音、画面とモーダルの入力範囲、初期焦点、Xキャンセル、閉じたあとの焦点復帰を一元管理するGodotアドオン。
 モーダルを登録するだけで、表示中は最前面以外のControlをマウス・タッチ・方向入力から遮断する。
 
 ## Requirements
 
-- 焦点サービスを使う場合は GMornInput を `addons/gmorn_input`、GMornButton を `addons/gmorn_button` に置く。どちらもこのアドオンを参照しない。単体検査では隣の `gmorn_input` と `gmorn_button` を読む。別の場所に置くときは `GMORN_INPUT_DIR` と `GMORN_BUTTON_DIR` で指定する。一覧のカーソルだけなら自動読み込みは不要。
+- 釦・長押し・一覧カーソルだけならプラグインを有効にせず、台本を直接使える。GMornUI の自動読み込みも GMornInput も不要。
+- 焦点サービスを使う場合は GMornInput を `addons/gmorn_input` に置く。`verify.sh` は釦を単独で検査したあと、隣の `gmorn_input` を一時プロジェクトへコピーして焦点を検査する。別の場所に置いた場合は `GMORN_INPUT_DIR` で指定する。
 
 - Godot 4.5以降（4.7で確認）
 - `ui_up` / `ui_down` / `ui_left` / `ui_right` / `ui_accept` / `ui_cancel` を見る。割り当ては GMornInput が決める。
@@ -30,6 +31,13 @@
 - キャンセルの1回目で「戻る」「閉じる」の釦へ焦点を移し、もう一度で決定する（`cancel_button` / `focus_or_press()`）。
 - 焦点が無いときの決定／キャンセルを、画面全体の代替操作へ渡せる。
 - 文字の大きさを名前で揃える（`GMornFontSize`。{名前: 大きさ} の組を `project.godot` に好きな数だけ）。
+
+## GMornButton から移る
+
+1. 旧プラグインを無効にし、Editor を閉じる。`addons/gmorn_button` を外して `addons/gmorn_ui` を導入する。台本とシェーダーの UID を引き継いでいるので両方を置かない。
+2. `.gd`・`.tscn`・`.tres` の読み込み先 `res://addons/gmorn_button/` を `res://addons/gmorn_ui/` に変える。`gmorn_hold_press.gd` も対象。設定名 `gmorn_button/*`、決定音の組 `morn_ui_submit_audio`、印 `gmorn_button_silhouette` は変えない。
+3. 拍動させる場合だけ GMornBeat を導入し、釦の直下の Node に同部品の `gmorn_beat_parent_scaler.gd` を付ける。`beat_scale_enabled` は削除し、継承先で止める場合は子の `enabled` をオフにする。直接 `pulse()` を呼ぶ場合も呼び先は子にする。
+4. Editor を開き直す。焦点サービスを使う場合は GMornInput を用意して GMornUI プラグインを有効にする。「ノードを追加」に GMornButton が出る。釦だけなら `BaseButton` の派生ノードに `gmorn_button.gd` を付ければよい。
 
 ## Usage
 
@@ -85,6 +93,8 @@ func _ready() -> void:
 
 すでに戻る釦に焦点があれば、1回で決定する。焦点を持たない釦と `mouse_only` の作品では、選んだことを示せないので1回で決定する。
 
+- すでに押してよいと判定した釦は `GMornUI.press_button(button)` で決定できる。`button_down`、`button_up`、`pressed` の順に通知する。二段階の戻る操作は `focus_or_press()` を使う。
+
 ### 4. 動的な一覧へ焦点を置く
 
 ```gdscript
@@ -126,6 +136,102 @@ font_sizes={
 ### 焦点を使わない一覧
 
 `gmorn_list_cursor.gd` に前後の操作（`tick(delta)` と `reset()` を持つ GMornInput の gmorn_action_repeat など）を渡して作る。開くときに `reset(index)`、毎コマ `poll(delta, count, on_move, reselect)`。上下を消費したら true。端で動かないときも反応を出すなら reselect を指定する。コールバックの引数は変更前後の番号。
+
+## 釦
+
+### 土台の `.tscn` を1つ作る
+
+釦の見た目は作品ごとに何種類かある。土台を1つ作って、そこから継承したほうが後で楽になる。
+
+```
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/gmorn_ui/gmorn_button.gd" id="1_script"]
+
+[node name="MyButton" type="TextureButton"]
+action_mode = 0
+script = ExtResource("1_script")
+```
+
+`type` は `BaseButton` を継ぐものなら何でもよい（`TextureButton` / `Button` / `TouchScreenButton` 以外の派生）。
+
+### 色を決める
+
+色の組を `.tres` で作る（ファイルシステムで右クリック →「新規リソース」→ `Resource` を選び、台本に `gmorn_button_colors.gd` を指す）。
+
+| 項目 | 何の色か | 既定 |
+| --- | --- | --- |
+| `normal_color` | 焦点が無く、押せる | 白 |
+| `focused_color` | 焦点がある・指が乗っている・押している | 白 |
+| `disabled_tint` | 押せないときに上の2色へ掛ける差分 | `Color(0.65, 0.65, 0.65)` |
+| `split_focus` | 焦点の色を背景と中身で塗り分けるか | `false` |
+| `focused_background_color` | 塗り分けるときの背景 | 白 |
+| `focused_content_color` | 塗り分けるときの文字・アイコン | 白 |
+
+`focused_color` は文字にも掛かるので、濃い色にすると文字が読みにくい。`split_focus` を入れると、背景は濃い色、文字は白のように分けられる。塗るのは暗い色の `Label` と、暗く塗った `TextureRect` だけで、色付きの絵や白い文字はそのまま残す。絵そのものが黒いアイコンには `metadata/gmorn_button_silhouette = true` を付ける。`background_style` の無い釦と、釦に独自の材質が付いているものは塗り分けず、`focused_color` を全体へ掛ける。塗り分けている最中かは `accented` で読める。
+
+押せないときは色を置き換えず、差分を掛ける。押せない釦にもパッドの焦点は来るので、置き換えると焦点の有無が見えなくなる。押下を別の色にする項目は持たない。組を作るたびに埋める欄が増えるわりに、焦点と押下で色を分けたい釦がまだ無い。
+
+作品の既定の組を `project.godot` に書く。釦はふつう何も指さず、これを使う。
+
+```
+[gmorn_button]
+
+default_colors="res://ui/button_colors/standard.tres"
+```
+
+違う色が要る釦だけ、釦の `colors` に別の組を指す。組を増やすのは意味が違うときだけにする。色の微調整ごとに組を作ると、作品の色を変えるときに組を全部開いて直すことになる。焦点で色を変えたくない釦（子の文字に色が乗ると困る見えない釦など）は、`focused_color` を `normal_color` と同じにした組を指す。
+
+`default_colors` を書いていない作品は、以前の5色の設定をそのまま使う。
+
+| 項目 | プロジェクト設定 | 既定 |
+| --- | --- | --- |
+| 既定の組 | `gmorn_button/default_colors` | なし |
+| 通常（組なし） | `gmorn_button/normal_color` | 白 |
+| 指乗せ・焦点（組なし） | `gmorn_button/highlighted_color` | `Color(0.8, 0.8, 0.8)` |
+| 押下（組なし） | `gmorn_button/pressed_color` | `Color(0.65, 0.65, 0.65)` |
+| 押せない（組なし） | `gmorn_button/disabled_color` | `Color(0.65, 0.65, 0.65)` |
+| 押せない＋指乗せ（組なし） | `gmorn_button/disabled_highlighted_color` | `Color(0.5, 0.5, 0.5)` |
+| 決定音の組 | `gmorn_button/submit_audio_group` | `morn_ui_submit_audio` |
+
+5色は `"#ff00ff"` のような文字でも受ける。
+
+### 決定音を鳴らす
+
+鳴らす `AudioStreamPlayer` を組に入れる。釦側の設定は要らない。
+
+```
+[node name="SubmitSe" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("submit_se")
+groups = ["morn_ui_submit_audio"]
+```
+
+### 釦ごとに変える
+
+| 項目 | 何を決めるか | 既定 |
+| --- | --- | --- |
+| `colors` | 色の組。`null` なら作品の既定の組 | `null` |
+| `background_style` | 背景の描き方。`null` なら見えない釦 | `null` |
+| `play_submit_sound` | 押下で鳴らすか | `true` |
+
+
+### その他の口
+
+| 呼び出し | 何をするか |
+| --- | --- |
+| `GMornButton.settings()` | いま効いている設定 |
+| `GMornButton.reload_settings()` | 設定を読み直させる。色を実行中に変えたときに使う |
+| `GMornButton.tint_color(colors, highlighted, pressed, disabled)` | 組（`null` なら既定）から状態の色を引く。`BaseButton` を継げない自前の部品にも釦と同じ色を出させるときに使う |
+| `GMornButton.set_focus_tint_enabled(bool)` | 焦点の色を出すかどうかを、画面のすべての釦へ一度に効かせる（既定は出す） |
+
+焦点の色は手元機や鍵盤で選ぶ人には要るが、起動時に最初の釦へ焦点を置く作りだとマウス操作では誰も触っていない釦に色が付く。作品側で「最後に触ったのが手元機か鍵盤なら出す、マウスなら出さない」のように切り替える。指乗せの色はこの切り替えと無関係に出る。
+
+## 長押し
+
+`gmorn_hold_press.gd` を preload して、秒数を渡して生成する。押し始めに
+`begin(get_tree())`、途中で離したときや操作を無効にしたときは `cancel()`。
+押したまま指定時間に達すると `held` が一度だけ届く。`progress()` は 0〜1。
+押している途中の `begin()` は計時をやり直さない。
 
 ## License
 
